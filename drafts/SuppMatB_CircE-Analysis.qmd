@@ -70,6 +70,7 @@ library(here)
 library(knitr)
 library(CircE)
 library(RCurl)
+library(RCurl)utils
 
 source(here("utils/sem_funcs.R")) # Load our own functions
 
