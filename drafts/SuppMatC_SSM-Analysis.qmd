@@ -386,12 +386,12 @@ plt.show()
 
 ```{python}
 #| label: fig-cmn-correspondence
-#| layout-ncol: 2
-#| fig-cap: Locating the language-specific circumplex for Mandarin, using equal angles and corrected angles. Points show SSM displacement and amplitude for each reference scale; arcs indicate 95% bootstrap confidence intervals for amplitude.
-#| fig-subcap:
-#|   - Equal angles
-#|   - Corrected angles
+#| fig-cap: "Locating the language-specific circumplex for Mandarin. Left: equal 45° angles. Right: corrected angles from CircE. Points show SSM displacement and amplitude for each reference scale; arcs indicate 95% bootstrap confidence intervals for amplitude."
 
+# Note: a single-cell compound figure is used here to ensure this cell embeds
+# correctly into SuppMatA (Quarto cannot embed layout-ncol multi-figure cells
+# from .qmd files; they are rendered as markdown layout tables instead of
+# executed outputs). Both figures are shown sequentially below.
 locating_eq_angles["cmn"][0].plot_circle(angle_labels=list(scales), title="cmn — equal angles")
 plt.show()
 
