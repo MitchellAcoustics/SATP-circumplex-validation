@@ -1,0 +1,17 @@
+[project]
+name = "satp-circumplex-validation"
+version = "0.1.0"
+description = "Supplementary analysis code for SATP circumplex validation paper"
+requires-python = ">=3.11"
+dependencies = [
+    "circumplex",
+    "ipykernel>=7.2.0",
+    "jupyter>=1.1.1",
+    "qc-procrustes>=1.1.2",
+    "rthor>=0.2.1",
+    "scikit-learn>=1.8.0",
+    "soundscapy[satp]==0.8.0rc8",
+]
+
+[tool.uv.sources]
+circumplex = { git = "https://github.com/MitchellAcoustics/circumplex.git", rev = "v0.3.0rc1" }
