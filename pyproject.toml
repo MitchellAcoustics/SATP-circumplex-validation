@@ -10,7 +10,7 @@ dependencies = [
     "qc-procrustes>=1.1.2",
     "rthor>=0.2.1",
     "scikit-learn>=1.8.0",
-    "soundscapy[satp]==0.8.0rc8",
+    "soundscapy[satp]==0.8.0rc9",
 ]
 
 [tool.uv.sources]

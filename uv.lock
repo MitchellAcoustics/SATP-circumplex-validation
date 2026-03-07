@@ -2674,7 +2674,7 @@ requires-dist = [
     { name = "qc-procrustes", specifier = ">=1.1.2" },
     { name = "rthor", specifier = ">=0.2.1" },
     { name = "scikit-learn", specifier = ">=1.8.0" },
-    { name = "soundscapy", extras = ["satp"], specifier = "==0.8.0rc8" },
+    { name = "soundscapy", extras = ["satp"], specifier = "==0.8.0rc9" },
 ]
 
 [[package]]
@@ -2853,7 +2853,7 @@ wheels = [
 
 [[package]]
 name = "soundscapy"
-version = "0.8.0rc8"
+version = "0.8.0rc9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "loguru" },
@@ -2866,9 +2866,9 @@ dependencies = [
     { name = "scipy" },
     { name = "seaborn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/85/b6/19cc7efbb574a58dd967ebd78ff38d2f3652be0df0e14bd9ef387436db8e/soundscapy-0.8.0rc8.tar.gz", hash = "sha256:238608b1c333cc9c2dcee26a70a87ba3e880cb80b1ccc5439555e56489a8530e", size = 23457692, upload-time = "2026-03-01T17:28:33.859Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1a/17/732a14a7344f915a5dce9cd04c7f04c6a2e344f42b1855d68b06888b7665/soundscapy-0.8.0rc9.tar.gz", hash = "sha256:6224e511fffa61a2f1b1531a71d38ff837cfcf4d13d240ed71ad6473146fd1f2", size = 23462339, upload-time = "2026-03-07T15:53:43.076Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9f/0d/e7bf14f27129ab04f27b0666bd36b1ba4806800a341e6c2467d8b198bc8e/soundscapy-0.8.0rc8-py3-none-any.whl", hash = "sha256:275dab8f46d53258ec4f9dec7f6c20818d5eed4d6a511e1ccac65c66a98a4b33", size = 451885, upload-time = "2026-03-01T17:28:31.356Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/8e/6b4c711c665ac4b3fd1f32569d9f8f8b0f8f275ba91fc01fa2893fb5dc86/soundscapy-0.8.0rc9-py3-none-any.whl", hash = "sha256:92f81a86dfb1094693a16c0e46cd102adc0648fb00150171cedef51ecb9a4363", size = 453982, upload-time = "2026-03-07T15:53:41.162Z" },
 ]
 
 [package.optional-dependencies]

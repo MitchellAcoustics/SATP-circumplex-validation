@@ -35,11 +35,11 @@ import warnings
 from pathlib import Path
 from datetime import date
 
-import numpy as np
 import pandas as pd
 import rthor
 
-from soundscapy.satp import CircE, CircModelE
+import soundscapy as sspy
+from soundscapy.satp import fit_circe, CircEResults
 import soundscapy.r_wrapper as sspyr
 
 warnings.filterwarnings("ignore", category=UserWarning, module="soundscapy")
@@ -82,62 +82,13 @@ print(
 
 For each participant, we subtract the mean of their response to all scales across all recordings from their response to each scale for each recording. This is done at the suggestion of JM Girard/R Circumplex. Specifically, we compute a single grand mean per participant — the mean across **all** PAQ scales and **all** recordings for that participant — and subtract it from every PAQ response. This removes individual differences in overall rating level (e.g. participants who consistently use the high or low end of the scale) without removing variation between scales or between recordings.
 
-This centering is implemented directly below using pandas groupby operations, rather than via `soundscapy.satp.person_center`, which applies a different (column-wise) centering that computes a separate mean per participant per scale. The grand-mean centering implemented here matches the intention described in the original analysis.
+This grand-mean centering is the default behaviour of `soundscapy.ipsatize()` (available as `sspy.ipsatize()`) and is applied internally by `fit_circe` when `center_by_participant=True` (the default). It is equivalent to:
 
-```{python}
-#| output: false
-
-def grand_center(data: pd.DataFrame, participant_col: str = "participant") -> pd.DataFrame:
-    """Subtract each participant's grand mean (across all PAQ scales and all recordings).
-
-    This implements the ipsatization described in the text: for each participant,
-    compute one scalar — the mean of all PAQ responses across every scale and every
-    recording — and subtract it from every PAQ value. This preserves within-participant
-    variation in both scale use and recording-level ratings while removing overall
-    level differences between participants.
-    """
-    data = data.copy()
-    participant_grand_means = (
-        data.groupby(participant_col)[scales]
-        .apply(lambda df: df.values.mean())  # scalar grand mean per participant
-    )
-    grand_mean_per_row = data[participant_col].map(participant_grand_means)
-    data[scales] = data[scales].subtract(grand_mean_per_row, axis=0)
-    return data
-
-
-def fit_circe_grand_centered(data: pd.DataFrame, language: str, datasource: str) -> pd.DataFrame:
-    """Fit all four CircE models using grand-participant-mean centering.
-
-    Bypasses soundscapy's SATPSchema (which enforces PAQ ∈ [0,100] and would
-    silently drop all centered rows) and soundscapy.satp.person_center (which
-    applies column-wise centering rather than the grand-mean centering described
-    in the analysis text). Uses CircE.compute_bfgs_fit directly.
-    """
-    centered = grand_center(data)
-    complete = centered[scales].dropna()
-    n = len(complete)
-    if n == 0:
-        raise ValueError(f"No complete cases for {language}")
-    corr = complete.corr()
-
-    rows = []
-    fit_exceptions = (ValueError, np.linalg.LinAlgError, RuntimeError)
-    for model in CircModelE:
-        try:
-            circe = CircE.compute_bfgs_fit(corr, n, datasource, language, model)
-            rows.append(circe.to_dict())
-        except fit_exceptions as e:
-            warnings.warn(f"{language} {model.value}: {e}", stacklevel=2)
-            rows.append({"language": language, "datasource": datasource,
-                         "model": model.value, "n": n, "error": str(e)})
-
-    result = pd.DataFrame(rows)
-    for col in ("n", "d", "m"):
-        if col in result.columns:
-            result[col] = result[col].astype(pd.Int64Dtype())
-    return result
+```python
+sspy.ipsatize(data, method="grand_mean", participant_col="participant")
 ```
+
+No custom centering code is needed.
 
 ## Step One: Tracey's Circular Order Model
 
@@ -173,7 +124,7 @@ satp = satp[satp["Language"].isin(pass_langs)].copy()
 
 ### Run `CircE` Analysis
 
-We use `fit_circe_grand_centered` (defined above) to fit all four CircE model types for each language. This function applies the grand-participant-mean centering described above, runs complete-case deletion (equivalent to R's `na.omit`), and fits each model via Browne's BFGS optimisation using `soundscapy.satp.CircE.compute_bfgs_fit`. Polar angles are normalised to the canonical counter-clockwise orientation inside the `CircE` object.
+We use `soundscapy.satp.fit_circe` to fit all four CircE model types for each language. By default (`center_by_participant=True`) it applies grand-participant-mean centering, runs complete-case deletion (equivalent to R's `na.omit`), and fits each model via Browne's BFGS optimisation. We pass `errors="warn"` because centered PAQ values leave the [0, 100] schema range; warnings are suppressed for clean output. Polar angles are normalised to the canonical counter-clockwise orientation inside the returned `CircEResults` object.
 
 The four model types are:
 
@@ -189,32 +140,32 @@ We run the circumplex analysis for all languages. The results for each language 
 ```{python}
 #| output: false
 
-results_frames = []
-errors: dict[str, Exception] = {}
+results_frames: list[CircEResults] = []
+fit_errors: dict[str, Exception] = {}
 
 for lang in sorted(satp["Language"].unique()):
     lang_data = satp[satp["Language"] == lang].copy()
     try:
         results_frames.append(
-            fit_circe_grand_centered(lang_data, language=lang, datasource="SATP")
+            fit_circe(lang_data, language=lang, datasource="SATP", errors="warn")
         )
     except Exception as e:
-        errors[lang] = e
+        fit_errors[lang] = e
 ```
 
 ```{python}
 # Check for errors
 n_completed = len(results_frames)
 print(f"Completed: {n_completed}/{len(satp['Language'].unique())} languages")
-if errors:
-    for lang, err in errors.items():
+if fit_errors:
+    for lang, err in fit_errors.items():
         print(f"Error in {lang}: {err}")
 else:
     print("No errors.")
 ```
 
 ```{python}
-full_table = pd.concat(results_frames, ignore_index=True)
+full_table = pd.concat([r.table for r in results_frames], ignore_index=True)
 ```
 
 ### SEM Analysis Results
@@ -234,7 +185,7 @@ The original R analysis had a bug in the table-building code where `RMSEA.L` (lo
 
 Fit statistics (χ², CFI, GFI, RMSEA, etc.) should be very close to the original R analysis because both use identical grand-participant-mean ipsatization and the same BFGS optimisation. Minor numerical differences may arise from different sessions converging to nearby (equally valid) local optima on the non-convex BFGS surface. Degrees of freedom (`d`) are structurally determined and match exactly.
 
-**Note on `soundscapy.satp.person_center`:** The default centering in `soundscapy.satp.fit_circe` uses column-wise within-participant centering (a separate mean per participant per scale). This is a different operation from the grand-participant-mean centering described in the analysis text and implemented here. Users of `soundscapy` who wish to replicate this analysis should use the `fit_circe_grand_centered` function defined above, or apply `grand_center()` before calling `fit_circe(center_by_participant=False)` after disabling schema validation.
+As of `soundscapy` v0.8.0rc9, `fit_circe` uses grand-mean centering by default (`center_by_participant=True`) — the same method used in the original R analysis. The previous `person_center()` function (column-wise centering) is deprecated; use `sspy.ipsatize(data, method="grand_mean")` for explicit ipsatization outside of `fit_circe`.
 :::
 
 ```{python}
