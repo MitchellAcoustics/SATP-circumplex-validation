@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:pypi.org)",
+      "Bash(find /Users/mitch/Documents/GitHub/Soundscapy/.claude/worktrees/jolly-joliot/src -name \"*.py\" -type f -exec grep -l \"fit_circe\" {} ;)",
+      "Bash(quarto convert SuppMatC_SSM-Analysis.ipynb)",
+      "Bash(uv add \"soundscapy[satp]==0.8.0rc8\")",
+      "Bash(uv add \"circumplex @ git+https://github.com/MitchellAcoustics/circumplex.git@v0.3.0rc1\")",
+      "Bash(uv add rthor)",
+      "Bash(uv run python -c \"import inspect; from circumplex import ssm_analyze; print\\(inspect.signature\\(ssm_analyze\\)\\)\")",
+      "Bash(uv run python -c \":*)",
+      "Bash(python3 -c \":*)"
+    ]
+  }
+}

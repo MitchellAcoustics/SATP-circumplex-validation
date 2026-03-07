@@ -1,0 +1,17 @@
+language,model,n,m,cfi,gfi,srmr,Score,passing
+arb,equal_com,783,3,0.972,0.97,0.043,3,Pass
+cmn,equal_com,1755,3,0.963,0.956,0.043,3,Pass
+deu,equal_com,810,3,0.943,0.915,0.059,3,Pass
+ell,equal_com,810,3,0.928,0.934,0.079,3,Pass
+eng,equal_com,864,3,0.934,0.907,0.052,3,Pass
+fra,equal_com,891,3,0.919,0.913,0.098,1,Fail
+hrv,equal_com,864,3,0.949,0.926,0.065,3,Pass
+ind,equal_com,891,3,0.933,0.923,0.078,3,Pass
+ita,equal_com,810,3,0.944,0.932,0.069,3,Pass
+jpn,equal_com,891,3,0.89,0.895,0.087,0,Fail
+kor,equal_com,810,3,0.952,0.941,0.084,2,Fail
+nld,equal_com,864,3,0.967,0.943,0.056,3,Pass
+por,equal_com,1080,3,0.923,0.905,0.101,2,Fail
+spa,equal_com,1647,3,0.92,0.91,0.063,3,Pass
+swe,equal_com,945,3,0.944,0.924,0.053,3,Pass
+tur,equal_com,918,3,0.927,0.915,0.079,3,Pass
