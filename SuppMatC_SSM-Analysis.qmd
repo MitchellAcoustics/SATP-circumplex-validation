@@ -1,0 +1,504 @@
+---
+title: |
+  Supplementary Material (C) - Code for Steps 2 through 4: Compiling Step 2 results and running Steps 3 and 4
+description: |
+  Code accompanying the paper: "Soundscape descriptors in eighteen languages: translation and validation through listening experiments
+author:
+  - name: Andrew Mitchell
+    email: andrew.mitchell.18@ucl.ac.uk
+    affiliations:
+      - id: ucl-iede
+        name: University College London
+        department: Institute for Environmental Design and Engineering
+        address: Central House, 14 Upper Woburn Place
+        city: London
+        state: UK
+        postal-code: WC1H 0NN
+    attributes:
+      corresponding: true
+    orcid: 0000-0003-0978-5046
+  - name: Francesco Aletta
+    email: f.aletta@ucl.ac.uk
+    orcid: 0000-0003-0351-3189
+    affiliations:
+      - ref: ucl-iede
+
+date: last-modified
+jupyter: python3
+---
+
+
+# Step 2: SEM Fit Score
+
+```{python}
+#| output: false
+
+# Import the required packages
+import pandas as pd
+import seaborn as sns
+from pathlib import Path
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+import numpy as np
+from datetime import datetime
+from circumplex import ssm_analyze
+import json
+from scipy.spatial import procrustes
+
+today = datetime.today().strftime("%Y-%m-%d")
+```
+
+```{python}
+# | warning: false
+# | message: false
+
+# Define the scales and angles to be used
+scales = ["PAQ1", "PAQ2", "PAQ3", "PAQ4", "PAQ5", "PAQ6", "PAQ7", "PAQ8"]
+eq_angles = [0, 45, 90, 135, 180, 225, 270, 315]
+
+# Define the data and output folders
+data_folder = Path("data")
+output_folder = Path(f"outputs/{today}")
+output_folder.mkdir(parents=True, exist_ok=True)
+
+# Load data (excluding LNC institution, consistent with SuppMatB)
+satp = pd.read_excel(data_folder / "SATP Dataset v1.4.xlsx")
+satp = satp[satp["Institution"] != "LNC"]
+```
+
+```{python}
+# Load the results from SuppMatB (Step 2 CircE SEM analysis)
+sem_res = pd.read_csv(Path("outputs/sem-fit-ipsatized.csv"))
+
+# Extract corrected angles from fit_circe output (Equal Comm. model).
+# Angle normalization (reflection correction) is applied automatically within
+# fit_circe via soundscapy.satp.normalize_polar_angles, so no manual correction
+# is needed here.
+ang_df = sem_res[sem_res["model"] == "equal_com"][["language"] + scales].set_index(
+    "language"
+)
+
+ang_dict = ang_df.T.to_dict(orient="list")
+ang_dict
+```
+
+```{python}
+len(ang_dict)
+```
+
+### Calculate the SEM fit score
+
+The SEM fit score is calculated by counting the number of fit indices that pass the pre-defined threshold. The thresholds are defined in the first part of the code. The thresholds are based on the thresholds used by @Rogoza2021three.
+
+The first part of the code defines a dictionary named `thresholds` which contains the thresholds for different fit criteria used in SEM. These criteria include p-value (p), Comparative Fit Index (CFI), Goodness of Fit Index (GFI), Adjusted Goodness of Fit Index (AGFI), Standardized Root Mean Square Residual (SRMR), and others.
+
+The `incl_in_score` list is used to select which criteria will be included in the final score calculation. The `pass_thresh` and `tent_thresh` variables define the thresholds for passing and tentative passing scores, respectively.
+
+The next part of the code calculates whether each SEM result passes the defined thresholds for each criterion. This is done by comparing the SEM result for each criterion to its respective threshold. The results of these comparisons are stored as boolean values in new columns in the `sem_res` DataFrame.
+
+The final score for each SEM result is then calculated by summing the number of criteria each result passes. This score is stored as an integer in a new column in the `sem_res` DataFrame. The passing column categorizes each SEM result as 'Fail', 'Tentative', or 'Pass' based on its final score.
+
+Finally, the results are saved to an Excel file and a subset of the results is displayed. The subset includes only the results for the "Equal comm." model type and is sorted by score in descending order.
+
+::: {.callout-note}
+## Note on fit statistics
+
+The fit statistics loaded from `sem-fit-ipsatized.csv` are produced by SuppMatB using
+grand-participant-mean ipsatization and Browne's BFGS optimisation.  This Python
+implementation matches the original R analysis: 12 of 16 languages pass the equal-communality
+model (fra, jpn, kor, por fail).  Minor numerical differences in individual fit statistics may
+arise from different BFGS sessions converging to nearby local optima, but the pass/fail
+classification is stable.
+:::
+
+```{python}
+# Define the thresholds for the SEM fit criteria
+thresholds = {
+    "CFI": 0.92,  #  Moshona et al 2023, Hu & Bentler 1999
+    "GFI": 0.90,  # Rogoza 2021
+    "SRMR": 0.08,  # Moshona et al 2023, Tarlao et al 2021, West (2023), Hu & Bentler (1999)
+    # Removed RMSEA at the suggestion of
+    # West, S.G., Wu, W., McNeish, D., & Savord, A. (2023).
+    # Model Fit in Structural Equation Modeling.
+    # In R.H. Hoyle, Handbook of structural equation modeling.
+}
+
+# Choose which criteria to include in the final score
+# incl_in_score = ['CFI', 'GFI', 'AGFI', 'RMSEA'] # Rogoza
+incl_in_score = ["CFI", "GFI", "SRMR"]
+
+# Define the thresholds for the final score
+pass_thresh = 3
+
+# Calculate the final score
+# CircE provides at most 3 digits after the decimal point,
+# in some cases this is not enough to distinguish between
+#
+sem_res["CFI_pass"] = sem_res["cfi"] >= thresholds["CFI"]
+sem_res["GFI_pass"] = sem_res["gfi"] >= thresholds["GFI"]
+sem_res["SRMR_pass"] = sem_res["srmr"] < thresholds["SRMR"]
+
+sem_res["Score"] = sem_res[[x + "_pass" for x in incl_in_score]].sum(axis=1)
+sem_res["Score"] = sem_res["Score"].astype(int)
+sem_res["passing"] = pd.cut(
+    sem_res["Score"], bins=[0, pass_thresh, 7], labels=["Fail", "Pass"], right=False
+)
+# Save the results
+sem_res.to_excel(output_folder / f"sem-fit-results.xlsx", index=False)
+```
+
+```{python}
+#| label: tbl-sem-res
+#| tbl-cap: SEM fit results
+
+sem_scores = (
+    sem_res[
+        ["language", "model", "n", "m", "cfi", "gfi", "srmr", "Score", "passing"]
+    ]
+    .loc[sem_res["model"] == "equal_com"]
+    .sort_values("language", ascending=True)
+)
+sem_scores.to_csv(output_folder / f"sem-scores.csv", index=False)
+sem_scores
+```
+
+```{python}
+passing = (
+    sem_res.loc[sem_res["model"] == "equal_com"]
+    .query("passing != 'Fail'")["language"]
+    .values
+)
+
+satp = satp.query("Language in @passing")
+```
+
+```{python}
+len(satp.Language.unique())
+```
+
+### Steps 3 and 4: Accurately locating circumplex items within each language
+
+For this analysis, we use a custom Python package developed for this paper, called `circumplex` which can be installed from PyPI.
+
+The process to do this is as follows:
+
+1.  For both the reference and test circumplex, calculate the mean value of each scale for each recording.
+2.  Calculate the SSM correlation between each scale of the reference circumplex and the test circumplex, in our case using the corrected angles.
+3.  Test the congruence betwen the empirical locations and theoretical expectations using the Procrustes congruence test [@Rogoza2021three].
+
+We will be using the full dataset as the reference set and the data from each translation as the test set. This effectively means that we are testing whether each translation is able to locate the circumplex structure of the soundscape survey, consistently across all languages.
+
+#### Congruence
+
+What @Rogoza2021three (and Orthosim) refer to as Tucker's Congruence Coefficient is also commonly referred to as the cosine similarity (see the [Tensorly documentation](https://tensorly.org/stable/modules/generated/tensorly.metrics.factors.congruence_coefficient.html)). We therefore use the sklearn implementation of cosine similarity to calculate the congruence between the empirical locations and theoretical expectations. This produces a matrix of cosine similarity values, which we then use to calculate the mean congruence, to match the model congruence from @Rogoza2021three.
+
+We can confirm the equivalence of this method by comparing with the results from @Rogoza2021three 's Orthosim analysis:
+
+```{python}
+def congruence(data1, data2, metric: ["cosine", "euclidean"] = "cosine"):
+    from sklearn.metrics.pairwise import cosine_similarity
+    from scipy.spatial.distance import cdist
+
+    if metric == "cosine":
+        sim = cosine_similarity(data1, data2)
+    elif metric == "euclidean":
+        sim = 1 - cdist(data1, data2, metric=metric)
+    else:
+        raise ValueError("metric must be 'cosine' or 'euclidean'")
+    # Get the diagonal values which compare against the appropriate angles
+    cong_vals = np.diag(sim)
+    return np.mean(cong_vals), cong_vals
+
+
+# Data from Rogoza
+data2 = np.array([[-0.59, -0.8], [-1, -0.05], [-0.5, 0.87]])
+data1 = np.array([[-0.71, -0.71], [-1, 0], [-0.71, 0.71]])
+
+model_congruence, scale_congruence = congruence(data1, data2)
+
+print("Model Congruence == 0.984: ", np.round(model_congruence, 3) == 0.984)
+print("Vulnerability Congruence == 0.99: ", np.round(scale_congruence[0], 2) == 0.99)
+print("Antagonism Congruence == 1.0: ", np.round(scale_congruence[1], 2) == 1.0)
+print("Grandiosity Congruence == 0.97: ", np.round(scale_congruence[2], 2) == 0.97)
+```
+
+#### Procrustes
+
+However, it appears that, despite @Rogoza2021three 's description, this method is not actually based on a Procrustes analysis. The equivalent distance metric from a Procrustes method would be the rotational-based Procrustes distance, i.e. the squared Froebenius norm of the difference between the two orthogonal matrices. See @Andreella2023Procrustes:
+
+> Instead, the second distance exploits the orthogonal matrix parameters solution of the Procrustes problem. The rotational-based distance computes the squared Frobenius distance between these estimated orthogonal matrices. As we will see, this metric measures the level of dissimilarity/similarity in orientation between matrices/subjects before functional alignment.
+
+As such, we can also calculate this distance using the [`procrustes` package](https://procrustes.qcdevs.org/api/utils.html#procrustes.utils.ProcrustesResult):
+
+```{python}
+def procrustes_distance(
+    data1, data2, procrustes_type="orthogonal", translate=True, scale=True
+):
+    if procrustes_type == "orthogonal":
+        from procrustes import orthogonal
+
+        pro_res = orthogonal(data1, data2, translate=translate, scale=scale)
+    elif procrustes_type == "rotational":
+        from procrustes import rotational
+
+        pro_res = rotational(data1, data2, translate=translate, scale=scale)
+    elif procrustes_type == "generic":
+        from procrustes import generic
+
+        pro_res = generic(data1, data2, translate=translate, scale=scale)
+    return pro_res.error
+```
+
+```{python}
+def prepare_congruence_matrices(ssm_results, target_angles=eq_angles):
+    """Prepare the congruence matrices for the SSM results"""
+    data2 = ssm_results[["x_est", "y_est"]].values
+    # Get the data from the target angles
+    data1 = np.ones_like(data2)
+    data1[:, 0] = np.cos(np.deg2rad(target_angles))
+    data1[:, 1] = np.sin(np.deg2rad(target_angles))
+
+    return data1, data2
+```
+
+Based on the proof given in @Bakhtiar2015symmetrical, given that the input matrices are scaled (i.e. `rotational(scale=True)`), then the Procrustes distance is a true distance measure which obeys $0 < p(X, Y) < 1$ [@Bakhtiar2015symmetrical]. Therefore we can convert the Procrustes distance to a similarity measure by subtracting it from 1.
+
+```{python}
+# Calculate overall per-recording means (reference circumplex, all languages combined)
+overall_means = (satp.groupby("Recording")[scales].mean()
+                 .rename(columns={s: f"{s}_ref" for s in scales})
+                 .reset_index())
+ref_cols = [f"{s}_ref" for s in scales]
+
+lang_rec_means = satp.groupby(["Language", "Recording"])[scales].mean().reset_index()
+
+
+def test_language_locations(
+    test_lang,
+    test_angles,
+    target_angles=eq_angles,
+    scales=scales,
+):
+    """Test the congruence of the language locations with the target angles.
+
+    Uses ssm_analyze to fit an SSM profile for each reference scale (overall
+    means), correlating it with the language-specific scale means across
+    recordings. This replaces the old loop over SSMParams/SSMResults.
+    """
+    test_lang_means = lang_rec_means[lang_rec_means["Language"] == test_lang][
+        ["Recording"] + list(scales)
+    ]
+    # Merge language means with overall reference means, aligned by recording
+    merged = test_lang_means.merge(overall_means, on="Recording")
+
+    result = ssm_analyze(
+        merged,
+        scales=list(scales),
+        angles=test_angles,
+        measures=ref_cols,
+        measures_labels=list(scales),
+        boots=2000,
+        seed=42,
+    )
+
+    data1, data2 = prepare_congruence_matrices(
+        result.results, target_angles=target_angles
+    )
+    test_model_congruence, test_scale_congruences = congruence(
+        data1, data2, metric="cosine"
+    )
+    pro_sim = 1 - procrustes_distance(data1, data2, procrustes_type="rotational")
+    return result, test_model_congruence, test_scale_congruences, pro_sim
+
+
+locating_corr_angles = {}
+locating_eq_angles = {}
+for test_lang in lang_rec_means["Language"].unique():
+    locating_eq_angles[test_lang] = test_language_locations(
+        test_lang, test_angles=eq_angles, target_angles=eq_angles
+    )
+    locating_corr_angles[test_lang] = test_language_locations(
+        test_lang,
+        test_angles=ang_dict[test_lang],
+        target_angles=eq_angles,
+    )
+```
+
+### Step 3 Results
+
+```{python}
+#| label: tbl-corr-angles-fit
+#| tbl-cap: Fit results for locating the general circumplex within each language
+fit_results = pd.DataFrame.from_dict(
+    {
+        key: locating_corr_angles[key][0].results.set_index("Label")["fit_est"].to_dict()
+        for key in locating_corr_angles.keys()
+    }
+).T
+fit_results.round(3)
+```
+
+### Step 4 Results
+
+```{python}
+#| label: tbl-correspondence
+#| tbl-cap: Correspondence between the general circumplex and the language-specific circumplex
+
+congruence_df = pd.DataFrame(
+    {
+        "Language": list(locating_eq_angles.keys()),
+        "Eq Ang Model": [x[1] for x in locating_eq_angles.values()],
+        "Corr Ang Model": [x[1] for x in locating_corr_angles.values()],
+        "Eq Ang Procrustes": [x[3] for x in locating_eq_angles.values()],
+        "Corr Ang Procrustes": [x[3] for x in locating_corr_angles.values()],
+    }
+)
+congruence_df.round(3)
+```
+
+### Profile Plots
+
+```{python}
+#| label: fig-profile-plots
+#| fig-cap: Profile plots for the Mandarin (cmn) translation
+
+locating_corr_angles["cmn"][0].plot_curve()
+plt.show()
+```
+
+```{python}
+#| label: fig-cmn-correspondence
+#| fig-cap: "Locating the language-specific circumplex for Mandarin. Left: equal 45° angles. Right: corrected angles from CircE. Points show SSM displacement and amplitude for each reference scale; arcs indicate 95% bootstrap confidence intervals for amplitude."
+
+# Note: a single-cell compound figure is used here to ensure this cell embeds
+# correctly into SuppMatA (Quarto cannot embed layout-ncol multi-figure cells
+# from .qmd files; they are rendered as markdown layout tables instead of
+# executed outputs). Both figures are shown sequentially below.
+locating_eq_angles["cmn"][0].plot_circle(angle_labels=list(scales), title="cmn — equal angles")
+plt.show()
+
+locating_corr_angles["cmn"][0].plot_circle(angle_labels=list(scales), title="cmn — corrected angles")
+plt.show()
+```
+
+## Using the corrected angles for ISO 12913-3 and @Mitchell2022How style analysis
+
+```{python}
+import soundscapy as sspy
+
+
+def adj_angle_iso_coords(data: pd.DataFrame, angles, scale=100):
+    isopl = data.apply(
+        lambda x: adj_iso_pl(x[scales].values, angles, scale=scale), axis=1
+    )
+    isoev = data.apply(
+        lambda x: adj_iso_ev(x[scales].values, angles, scale=scale), axis=1
+    )
+    return isopl, isoev
+
+
+def adj_iso_pl(values, angles, scale=None):
+    # scale = range of input values (e.g. 0-100)
+    # The scaling factor was derived by comparing to
+    # the scaling from the ISO method. Confirmed to be
+    # the same value when using equal angles.
+    # 100 * sum of abs values of the loading factors / 2
+    iso_pl = np.sum(
+        [np.cos(np.deg2rad(angle)) * values[i] for i, angle in enumerate(angles)]
+    )
+    if scale:
+        iso_pl = iso_pl / (
+            scale / 2 * np.sum(np.abs([np.cos(np.deg2rad(angle)) for angle in angles]))
+        )
+    return iso_pl
+
+
+def adj_iso_ev(values, angles, scale=None):
+    iso_ev = np.sum(
+        [np.sin(np.deg2rad(angle)) * values[i] for i, angle in enumerate(angles)]
+    )
+    if scale:
+        iso_ev = iso_ev / (
+            scale / 2 * np.sum(np.abs([np.sin(np.deg2rad(angle)) for angle in angles]))
+        )
+    return iso_ev
+```
+
+```{python}
+fig, axes = plt.subplots(2, 2, figsize=(10, 10))
+for i, rec in enumerate(["CG01", "CG04", "W06", "W09"]):
+    cg01 = satp.query("Recording == @rec")
+    cg01_res = {}
+    for lang in cg01.Language.unique():
+        cg01_lang = cg01.query("Language == @lang")
+        isopl, isoev = adj_angle_iso_coords(cg01_lang, angles=ang_dict[lang])
+        cg01_res[lang] = {
+            "Language": lang,
+            "ISOPleasant": np.mean(isopl),
+            "ISOEventful": np.mean(isoev),
+        }
+        # print(np.mean(isopl), np.mean(isoev))
+    cg01_res = pd.DataFrame.from_dict(cg01_res, orient="index")
+    sspy.plotting.scatter(
+        cg01_res, hue="Language", s=50, title=rec, ax=axes.flatten()[i]
+    )
+```
+
+```{python}
+fig, axes = plt.subplots(1, 2, figsize=(10, 5))
+cg04 = satp.query("Recording == 'W06'")
+
+cg04_res = {}
+for lang in passing:
+    cg04_lang = cg04.query("Language == @lang")
+    isopl, isoev = adj_angle_iso_coords(cg04_lang, angles=eq_angles)
+    cg04_res[lang] = {
+        "Language": lang,
+        "ISOPleasant": np.mean(isopl),
+        "ISOEventful": np.mean(isoev),
+    }
+    # print(np.mean(isopl), np.mean(isoev))
+cg04_res = pd.DataFrame.from_dict(cg04_res, orient="index")
+sspy.plotting.scatter(
+    cg04_res, hue="Language", s=70, title="W06 - Equal Angles", ax=axes.flatten()[0]
+)
+
+cg04_res = {}
+for lang in passing:
+    cg04_lang = cg04.query("Language == @lang")
+    isopl, isoev = adj_angle_iso_coords(cg04_lang, angles=ang_dict[lang])
+    cg04_res[lang] = {
+        "Language": lang,
+        "ISOPleasant": np.mean(isopl),
+        "ISOEventful": np.mean(isoev),
+    }
+    # print(np.mean(isopl), np.mean(isoev))
+cg04_res = pd.DataFrame.from_dict(cg04_res, orient="index")
+sspy.plotting.scatter(
+    cg04_res, hue="Language", s=70, title="W06 - Adjusted Angles", ax=axes.flatten()[1]
+)
+```
+
+```{python}
+# Note: The new circumplex API does not support per-group custom angles in a
+# single ssm_analyze call (grouped_angles parameter). We therefore loop over
+# languages to apply each language's corrected angles individually.
+cg01 = satp.query("Recording == 'CG01'")
+
+# All languages with equal angles
+cg01_all = ssm_analyze(
+    cg01, scales=scales, angles=eq_angles, grouping="Language", boots=2000, seed=42
+)
+cg01_all.plot_circle()
+plt.show()
+
+# Per-language with corrected angles
+for lang in sorted(cg01["Language"].unique()):
+    lang_data = cg01[cg01["Language"] == lang]
+    res = ssm_analyze(
+        lang_data, scales=scales, angles=ang_dict[lang], boots=2000, seed=42
+    )
+    fig = res.plot_circle()
+    plt.title(lang)
+    plt.show()
+```

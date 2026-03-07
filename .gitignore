@@ -762,3 +762,6 @@ drafts/Mitchell_Quasi-Circumplex_files/figure-latex/fig-profile-plots-output-7.p
 drafts/Mitchell_Quasi-Circumplex_files/figure-latex/fig-profile-plots-output-8.png
 
 /.luarc.json
+
+**/*.quarto_ipynb
+_freeze

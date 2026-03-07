@@ -1,40 +1,36 @@
 project:
-  title: "SATP Circumplex Testing"
-  # type: manuscript
-  # output-dir: drafts
+  type: manuscript
+
+manuscript:
+  article: index.qmd
 
 toc: true
 number-sections: true
-bibliography: drafts/FellowshipRefs.bib  
-  
+bibliography: FellowshipRefs.bib
+
 format:
   html:
     toc: true
-    toc-expand: 3
+    toc-expand: 2
     theme: flatly
     number-sections: true
     code-fold: show
     page-layout: full
     embed-resources: true
   elsevier-pdf:
-    hyperrefoptions: 
+    hyperrefoptions:
       - "citecolor=black"
     echo: false
     latex-clean: true
-    keep-tex: false
+    keep-tex: true
+    toc: false
     journal:
-      name: Applied Acoustics
       formatting: preprint
       model: 3p
       cite-style: authoryear
-    include-in-header: 
-      text: |
-        \usepackage{gensymb}
-
-
-citation: true
-# latex-output-dir: ../pdf/
+    notebook-links: true
 
 execute:
   warning: false
   cache: true
+  freeze: true
